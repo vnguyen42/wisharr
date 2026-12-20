@@ -40,6 +40,7 @@ New watchlist items become Seerr requests credited to the matching Seerr user, o
 - **Near real-time with Plex Pass:** your watchlist and your friends' watchlist RSS feeds are checked every 60 seconds. Everything else is picked up by the regular sync, every 20 minutes by default.
 - **No request flood on first run:** existing watchlists are recorded but not requested. Only items added afterwards are sent (`sync.seedOnFirstRun`).
 - **Removal sync (opt-in):** when an item leaves every watchlist, Wisharr deletes its Seerr request or unmonitors it in Radarr/Sonarr. It only touches items it added and never deletes files (`sync.removal`).
+- **Quotas (opt-in):** cap how many movies and shows each profile can request per day, week or month, with per-user overrides and exemptions (`quotas`). Over-quota items wait and are sent automatically when a slot frees up.
 - **Web UI on port 9797:** dashboard, users, live logs and settings.
 
 ## Quick start (Docker)

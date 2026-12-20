@@ -1,7 +1,17 @@
 import { useState } from "react";
 import { api, usePolling } from "../api";
 import { Card, Chip, Switch } from "../components";
-import type { ApiConfig, ApiUser } from "../types";
+import type { ApiConfig, ApiUser, QuotaStatus } from "../types";
+
+function QuotaCell({ label, status }: { label: string; status: QuotaStatus | null }) {
+  if (!status) return null;
+  const full = status.used >= status.rule.limit;
+  return (
+    <Chip tone={full ? "warn" : "muted"}>
+      {`${label} ${status.used}/${status.rule.limit} per ${status.rule.period}`}
+    </Chip>
+  );
+}
 
 export function Users({ onToast }: { onToast: (msg: string, err?: boolean) => void }) {
   const { data: users, refetch } = usePolling<ApiUser[]>("/api/users", 15_000);
@@ -41,6 +51,7 @@ export function Users({ onToast }: { onToast: (msg: string, err?: boolean) => vo
                 <th>Type</th>
                 <th>Watchlist</th>
                 <th>Seerr account</th>
+                <th>Quota</th>
                 <th>Token</th>
                 <th>Sync</th>
               </tr>
@@ -80,6 +91,16 @@ export function Users({ onToast }: { onToast: (msg: string, err?: boolean) => vo
                       </>
                     ) : (
                       <Chip tone="warn">no account — admin</Chip>
+                    )}
+                  </td>
+                  <td>
+                    {u.quota.movies || u.quota.shows ? (
+                      <>
+                        <QuotaCell label="movies" status={u.quota.movies} />{" "}
+                        <QuotaCell label="shows" status={u.quota.shows} />
+                      </>
+                    ) : (
+                      <span className="cell-muted">—</span>
                     )}
                   </td>
                   <td>

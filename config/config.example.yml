@@ -40,6 +40,21 @@ sync:
   # and never deletes files. Opt-in.
   removal: false
 
+# Optional request quotas. Nothing is limited unless you configure it.
+# A limit counts what Wisharr really requested in a rolling window (day = 24 h,
+# week = 7 days, month = 30 days); seeded backlog and items a sink already had
+# never count. Items over the limit are not dropped: they wait and go through
+# automatically once a slot frees up.
+#quotas:
+#  default:
+#    movies: { limit: 5, period: week }
+#    shows: { limit: 2, period: week }
+#  users:                  # by Plex profile title or friend username
+#    Kids:
+#      movies: { limit: 1, period: week }   # overrides the default, per media type
+#    Alice:
+#      exempt: true                         # no quota at all
+
 # Configure at least one sink. Overseerr/Jellyseerr is the recommended one:
 # it handles quality profiles, approvals and both movies & shows by itself.
 sinks:

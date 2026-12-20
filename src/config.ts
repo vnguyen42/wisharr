@@ -31,6 +31,28 @@ export const overseerrSchema = z.object({
   apiKey: z.string().min(1),
 });
 
+export const QUOTA_PERIODS = ["day", "week", "month"] as const;
+
+/** At most `limit` new requests per rolling `period` (day = 24 h, week = 7 d, month = 30 d). */
+export const quotaRuleSchema = z.object({
+  limit: z.number().int().positive(),
+  period: z.enum(QUOTA_PERIODS),
+});
+
+const quotaKindsSchema = z.object({
+  movies: quotaRuleSchema.optional(),
+  shows: quotaRuleSchema.optional(),
+});
+
+export const quotasSchema = z.object({
+  /** Applies to every profile and friend without an override below. */
+  default: quotaKindsSchema.default({}),
+  /** Per-profile overrides by Plex profile title (or friend username). */
+  users: z
+    .record(quotaKindsSchema.extend({ exempt: z.boolean().default(false) }))
+    .default({}),
+});
+
 export const configSchema = z.object({
   plex: z.object({
     /**
@@ -69,6 +91,8 @@ export const configSchema = z.object({
       removal: z.boolean().default(false),
     })
     .default({}),
+  /** Opt-in request limits per user. No quotas are enforced unless configured. */
+  quotas: quotasSchema.default({}),
   sinks: z
     .object({
       overseerr: overseerrSchema.optional(),
@@ -98,6 +122,8 @@ export type Config = z.infer<typeof configSchema>;
 export type RadarrConfig = z.infer<typeof radarrSchema>;
 export type SonarrConfig = z.infer<typeof sonarrSchema>;
 export type OverseerrConfig = z.infer<typeof overseerrSchema>;
+export type QuotaRule = z.infer<typeof quotaRuleSchema>;
+export type QuotaPeriod = QuotaRule["period"];
 
 /** Substitute ${ENV_VAR} references so secrets can stay out of the YAML file. */
 function expandEnv(raw: string): string {

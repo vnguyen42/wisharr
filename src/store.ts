@@ -115,12 +115,46 @@ export class Store {
     );
   }
 
-  markSynced(user: string, guid: string, sink: string, title: string, seeded = false): void {
+  /** `at` (UTC "YYYY-MM-DD HH:MM:SS") overrides the timestamp; only tests need it. */
+  markSynced(
+    user: string,
+    guid: string,
+    sink: string,
+    title: string,
+    seeded = false,
+    at?: string,
+  ): void {
     this.db
       .prepare(
-        "INSERT OR IGNORE INTO synced (user_title, guid, sink, title, seeded) VALUES (?, ?, ?, ?, ?)",
+        `INSERT OR IGNORE INTO synced (user_title, guid, sink, title, seeded, synced_at)
+         VALUES (?, ?, ?, ?, ?, COALESCE(?, datetime('now')))`,
       )
-      .run(user, guid, sink, title, seeded ? 1 : 0);
+      .run(user, guid, sink, title, seeded ? 1 : 0, at ?? null);
+  }
+
+  /**
+   * Items Wisharr actually pushed for a user since `since` (UTC "YYYY-MM-DD
+   * HH:MM:SS"), oldest first. Seeded or already-present entries never count.
+   * One entry per item even when several sinks received it. `kind` is the
+   * `plex://<kind>/…` prefix of the guid.
+   */
+  pushedSince(user: string, kind: "movie" | "show", since: string): { guid: string; at: string }[] {
+    return this.db
+      .prepare(
+        `SELECT guid, MIN(synced_at) AS at FROM synced
+         WHERE user_title = ? AND seeded = 0 AND guid LIKE ? AND synced_at > ?
+         GROUP BY guid ORDER BY at ASC, MIN(rowid) ASC`,
+      )
+      .all(user, `plex://${kind}/%`, since) as { guid: string; at: string }[];
+  }
+
+  /** True if Wisharr already pushed this item for the user to at least one sink. */
+  hasPushed(user: string, guid: string): boolean {
+    return (
+      this.db
+        .prepare("SELECT 1 FROM synced WHERE user_title = ? AND guid = ? AND seeded = 0 LIMIT 1")
+        .get(user, guid) !== undefined
+    );
   }
 
   trackedItemCount(): number {

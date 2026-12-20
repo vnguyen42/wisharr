@@ -4,6 +4,7 @@ import { PlexApiError } from "./plex/client.js";
 import { fetchFriendWatchlist, listFriends } from "./plex/friends.js";
 import { type HomeUser, listHomeUsers, switchToHomeUser } from "./plex/home.js";
 import { fetchWatchlist, resolveExternalIds, type WatchlistItem } from "./plex/watchlist.js";
+import { checkQuota, type QuotaStatus } from "./quota.js";
 import { OverseerrSink } from "./sinks/overseerr.js";
 import { RadarrSink } from "./sinks/radarr.js";
 import type { Sink } from "./sinks/sink.js";
@@ -93,6 +94,8 @@ export interface UserReport {
   seeded: number;
   added: { title: string; sink: string }[];
   removed: { title: string; sink: string }[];
+  /** Held back by a quota this cycle; pushed automatically once a slot frees up. */
+  deferred: { title: string; type: WatchlistItem["type"] }[];
   error?: string;
 }
 
@@ -161,6 +164,7 @@ export async function runSync(
     const seedAll = (opts.seed ?? false) || firstSeen;
 
     let seeded = 0;
+    const quotaHits = new Map<WatchlistItem["type"], QuotaStatus>();
     for (const rawItem of items) {
       const pending = sinks.filter((s) => !store.isSynced(userReport.title, rawItem.guid, s.name));
       const toSeed = pending.filter((s) => seedAll || seedSinks.has(s.name));
@@ -173,6 +177,13 @@ export async function runSync(
         seeded++;
       }
       if (toPush.length === 0) continue;
+
+      const decision = checkQuota(store, config, userReport.title, rawItem);
+      if (!decision.allowed) {
+        userReport.deferred.push({ title: rawItem.title, type: rawItem.type });
+        quotaHits.set(rawItem.type, decision.status);
+        continue;
+      }
 
       let item = rawItem;
       try {
@@ -208,6 +219,13 @@ export async function runSync(
       }
     }
     userReport.seeded = seeded;
+    for (const [type, { rule, used, resetsAt }] of quotaHits) {
+      const waiting = userReport.deferred.filter((d) => d.type === type).length;
+      log.info(
+        `"${userReport.title}": ${type} quota reached (${used}/${rule.limit} per ${rule.period}), ` +
+          `${waiting} item(s) waiting, next slot ${resetsAt}`,
+      );
+    }
     if (seeded > 0) {
       log.info(`"${userReport.title}": seeded ${seeded} item(s) as already synced`);
     }
@@ -239,6 +257,7 @@ export async function runSync(
         seeded: 0,
         added: [],
         removed: [],
+        deferred: [],
       },
       () => fetchWatchlistAs(config, store, user, mintState),
     );
@@ -271,6 +290,7 @@ export async function runSync(
             seeded: 0,
             added: [],
             removed: [],
+            deferred: [],
           },
           async () => ({
             token: config.plex.token,

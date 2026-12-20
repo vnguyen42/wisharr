@@ -12,6 +12,7 @@ import {
 } from "../config.js";
 import { type LogEntry, log, logBuffer, logEvents } from "../logger.js";
 import { plexHeaders, PLEX_TV } from "../plex/client.js";
+import { quotaStatus } from "../quota.js";
 import { isConfiguredToken } from "../plex/token-discovery.js";
 import { OverseerrSink } from "../sinks/overseerr.js";
 import { configUpdateSchema, updateConfigFile } from "./config-write.js";
@@ -117,6 +118,10 @@ export function buildApi(manager: SyncManager, rawConfiguredToken: string): Hono
             : u.plexId !== null && store.getToken(u.plexId)
               ? "cached"
               : "none",
+        quota: {
+          movies: quotaStatus(store, config, u.title, "movie"),
+          shows: quotaStatus(store, config, u.title, "show"),
+        },
         overseerrUserId: sink
           ? ((await sink.resolveRequester({ plexId: u.plexId ?? undefined, title: u.title })) ??
             null)

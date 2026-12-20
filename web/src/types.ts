@@ -22,6 +22,12 @@ export interface Status {
   totals: { trackedItems: number; requests7d: number };
 }
 
+export interface QuotaStatus {
+  rule: { limit: number; period: "day" | "week" | "month" };
+  used: number;
+  resetsAt: string | null;
+}
+
 export interface ApiUser {
   plexId: number | null;
   title: string;
@@ -35,7 +41,9 @@ export interface ApiUser {
   seeded: number;
   added: { title: string; sink: string }[];
   removed: { title: string; sink: string }[];
+  deferred: { title: string; type: "movie" | "show" }[];
   error?: string;
+  quota: { movies: QuotaStatus | null; shows: QuotaStatus | null };
   tokenCached: "owner" | "cached" | "none" | "n/a";
   overseerrUserId: number | null;
 }
